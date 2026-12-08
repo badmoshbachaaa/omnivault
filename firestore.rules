@@ -1,0 +1,17 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // OMNIVAULT uses its existing in-page operative login, not Firebase Auth.
+    // These rules allow public access so the two browsers can sync without Firebase UIDs.
+    // IMPORTANT: this is not private access control; anyone who discovers the project
+    // configuration can read/write these documents.
+    match /omnivault_reports/{reportId} {
+      allow read, create, update: if true;
+      allow delete: if false;
+    }
+    match /omnivault_config/{configId} {
+      allow read, create, update: if true;
+      allow delete: if false;
+    }
+  }
+}
