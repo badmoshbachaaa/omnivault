@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "io.github.badmoshbachaaa.twa",
+        "sha256_cert_fingerprints": ["87:85:D6:F4:65:3C:8B:54:E5:7E:7A:8A:DE:4B:CE:4E:70:B7:FD:FE:85:38:1C:B0:2E:41:94:B0:38:17:DC:3E"]
+      }
+    }]
