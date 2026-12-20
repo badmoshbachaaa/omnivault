@@ -31,15 +31,15 @@ jobs:
           TEST_TYPE: ${{ github.event.inputs.test_type }}
         run: |
           if [ "$EVENT_SCHEDULE" = "30 0 * * *" ] || [ "$TEST_TYPE" = "todo_open" ]; then
-            MSG="🔔 <b>OMNIVAULT ALERT</b>%0A<b>Status:</b> To-Do Portal Open%0A<b>Window:</b> <code>06:00 AM – 12:00 PM IST</code>%0A<b>Operatives:</b> Redox &amp; Reacher%0A%0ALock in today's objectives before the portal closes!"
+            MSG="🔔 <b>OMNIVAULT ALERT</b>%0A<b>Status:</b> To-Do Portal Open%0A<b>Window:</b> <code>06:00 AM – 12:00 PM IST</code>%0A%0ALock in today's objectives before the portal closes!"
           elif [ "$EVENT_SCHEDULE" = "20 6 * * *" ] || [ "$TEST_TYPE" = "todo_warn" ]; then
-            MSG="🚨 <b>OMNIVAULT URGENT ALERT</b>%0A<b>Status:</b> To-Do Portal Closing in 10 Minutes%0A<b>Closes At:</b> <code>12:00 PM IST</code>%0A<b>Operatives:</b> Redox &amp; Reacher%0A%0ASubmit your objectives now before timeout!"
+            MSG="🚨 <b>OMNIVAULT URGENT ALERT</b>%0A<b>Status:</b> To-Do Portal Closing in 10 Minutes%0A<b>Closes At:</b> <code>12:00 PM IST</code>%0A%0ASubmit your objectives now before timeout!"
           elif [ "$EVENT_SCHEDULE" = "30 14 * * *" ] || [ "$TEST_TYPE" = "report_open" ]; then
-            MSG="🔔 <b>OMNIVAULT ALERT</b>%0A<b>Status:</b> Daily Report Portal Open%0A<b>Window:</b> <code>08:00 PM – 10:00 PM IST</code>%0A<b>Operatives:</b> Redox &amp; Reacher%0A%0ATime to log your coding, content, college &amp; daily rating."
+            MSG="🔔 <b>OMNIVAULT ALERT</b>%0A<b>Status:</b> Daily Report Portal Open%0A<b>Window:</b> <code>08:00 PM – 10:00 PM IST</code>%0A%0ATime to log your coding, content, college &amp; daily rating."
           elif [ "$EVENT_SCHEDULE" = "15 16 * * *" ] || [ "$TEST_TYPE" = "report_warn" ]; then
-            MSG="🚨 <b>OMNIVAULT FINAL WARNING</b>%0A<b>Status:</b> Daily Report Closing in 15 Minutes%0A<b>Closes At:</b> <code>10:00 PM IST</code>%0A<b>Operatives:</b> Redox &amp; Reacher%0A%0ADon't break your streak. Submit your report now!"
+            MSG="🚨 <b>OMNIVAULT FINAL WARNING</b>%0A<b>Status:</b> Daily Report Closing in 15 Minutes%0A<b>Closes At:</b> <code>10:00 PM IST</code>%0A%0ADon't break your streak. Submit your report now!"
           else
-            MSG="🔔 <b>OMNIVAULT ALERT</b>%0A<b>Status:</b> Test Ping Successful%0A<b>Operatives:</b> Redox &amp; Reacher"
+            MSG="🔔 <b>OMNIVAULT ALERT</b>%0A<b>Status:</b> Test Ping Successful"
           fi
 
           curl -s -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
