@@ -11,11 +11,13 @@ on:
     - cron: '30 14 * * *'
     # 21:45 IST = 16:15 UTC (Daily Report Closing in 15 mins)
     - cron: '15 16 * * *'
+    # 21:00 IST every Sunday = 15:30 UTC (Weekly Digest from Firestore)
+    - cron: '30 15 * * 0'
   # Allows manual test trigger from the GitHub Actions tab
   workflow_dispatch:
     inputs:
       test_type:
-        description: 'Test alert type (todo_open, todo_warn, report_open, report_warn)'
+        description: 'Test alert type (todo_open, todo_warn, report_open, report_warn, weekly_digest)'
         required: false
         default: 'todo_open'
 
@@ -27,22 +29,53 @@ jobs:
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          # Optional: add OMNIVAULT_URL in GitHub Secrets, or replace the fallback URL below
+          OMNIVAULT_URL: ${{ secrets.OMNIVAULT_URL || 'https://github.com' }}
           EVENT_SCHEDULE: ${{ github.event.schedule }}
           TEST_TYPE: ${{ github.event.inputs.test_type }}
         run: |
-          if [ "$EVENT_SCHEDULE" = "30 0 * * *" ] || [ "$TEST_TYPE" = "todo_open" ]; then
-            MSG="🔔 <b>OMNIVAULT ALERT</b>%0A<b>Status:</b> To-Do Portal Open%0A<b>Window:</b> <code>06:00 AM – 12:00 PM IST</code>%0A%0ALock in today's objectives before the portal closes!"
-          elif [ "$EVENT_SCHEDULE" = "20 6 * * *" ] || [ "$TEST_TYPE" = "todo_warn" ]; then
-            MSG="🚨 <b>OMNIVAULT URGENT ALERT</b>%0A<b>Status:</b> To-Do Portal Closing in 10 Minutes%0A<b>Closes At:</b> <code>12:00 PM IST</code>%0A%0ASubmit your objectives now before timeout!"
-          elif [ "$EVENT_SCHEDULE" = "30 14 * * *" ] || [ "$TEST_TYPE" = "report_open" ]; then
-            MSG="🔔 <b>OMNIVAULT ALERT</b>%0A<b>Status:</b> Daily Report Portal Open%0A<b>Window:</b> <code>08:00 PM – 10:00 PM IST</code>%0A%0ATime to log your coding, content, college &amp; daily rating."
-          elif [ "$EVENT_SCHEDULE" = "15 16 * * *" ] || [ "$TEST_TYPE" = "report_warn" ]; then
-            MSG="🚨 <b>OMNIVAULT FINAL WARNING</b>%0A<b>Status:</b> Daily Report Closing in 15 Minutes%0A<b>Closes At:</b> <code>10:00 PM IST</code>%0A%0ADon't break your streak. Submit your report now!"
-          else
-            MSG="🔔 <b>OMNIVAULT ALERT</b>%0A<b>Status:</b> Test Ping Successful"
-          fi
+          if [ "$EVENT_SCHEDULE" = "30 15 * * 0" ] \vert{}\vert{} [ "$TEST_TYPE" = "weekly_digest" ]; then
+            python3 - <<'EOF'
+          import os, json, urllib.request, urllib.parse
+          from datetime import datetime, timedelta, timezone
 
-          curl -s -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
-            -d "chat_id=${TELEGRAM_CHAT_ID}" \
-            -d "text=${MSG}" \
-            -d "parse_mode=HTML"
+          bot_token = os.environ["TELEGRAM_BOT_TOKEN"]
+          chat_id = os.environ["TELEGRAM_CHAT_ID"]
+          app_url = os.environ.get("OMNIVAULT_URL", "https://github.com")
+          project_id = "omnivault-6a499"
+
+          # Fetch documents from Firestore REST API (public read rules enabled)
+          url = f"https://firestore.googleapis.com/v1/projects/{project_id}/databases/(default)/documents/omnivault_reports?pageSize=300"
+          try:
+              with urllib.request.urlopen(url, timeout=15) as resp:
+                  data = json.loads(resp.read().decode())
+              docs = data.get("documents", [])
+          except Exception as e:
+              docs = []
+
+          # Last 7 days in IST (UTC + 5:30)
+          ist = timezone(timedelta(hours=5, minutes=30))
+          now_ist = datetime.now(ist)
+          valid_dates = {(now_ist - timedelta(days=i)).strftime("%Y-%m-%d") for i in range(7)}
+
+          stats = {
+              "redox": {"days": 0, "coding": 0.0, "content": 0.0},
+              "reacher": {"days": 0, "coding": 0.0, "content": 0.0},
+          }
+
+          def get_num(map_fields, key):
+              val = map_fields.get(key, {})
+              if "doubleValue" in val:
+                  return float(val["doubleValue"])
+              if "integerValue" in val:
+                  return float(val["integerValue"])
+              if "stringValue" in val and val["stringValue"].strip():
+                  try:
+                      return float(val["stringValue"])
+                  except ValueError:
+                      return 0.0
+              return 0.0
+
+          for doc in docs:
+              fields = doc.get("fields", {})
+              d_str = fields.get("date", {}).get
