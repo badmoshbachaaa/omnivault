@@ -1,0 +1,48 @@
+name: OmniVault Telegram Alerts
+
+on:
+  schedule:
+    # Times are in UTC (IST = UTC + 5:30)
+    # 06:00 IST = 00:30 UTC (To-Do Portal Opens)
+    - cron: '30 0 * * *'
+    # 11:50 IST = 06:20 UTC (To-Do Portal Closing in 10 mins)
+    - cron: '20 6 * * *'
+    # 20:00 IST = 14:30 UTC (Daily Report Portal Opens)
+    - cron: '30 14 * * *'
+    # 21:45 IST = 16:15 UTC (Daily Report Closing in 15 mins)
+    - cron: '15 16 * * *'
+  # Allows manual test trigger from the GitHub Actions tab
+  workflow_dispatch:
+    inputs:
+      test_type:
+        description: 'Test alert type (todo_open, todo_warn, report_open, report_warn)'
+        required: false
+        default: 'todo_open'
+
+jobs:
+  send-alert:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Send Telegram Notification
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          EVENT_SCHEDULE: ${{ github.event.schedule }}
+          TEST_TYPE: ${{ github.event.inputs.test_type }}
+        run: |
+          if [ "$EVENT_SCHEDULE" = "30 0 * * *" ] || [ "$TEST_TYPE" = "todo_open" ]; then
+            MSG="⚡ <b>OMNIVAULT // TO-DO PORTAL OPEN</b>%0AWindow: <code>06:00 AM – 12:00 PM IST</code>%0AOperatives <b>Redox</b> &amp; <b>Reacher</b>: Lock in today's objectives before timeout!"
+          elif [ "$EVENT_SCHEDULE" = "20 6 * * *" ] || [ "$TEST_TYPE" = "todo_warn" ]; then
+            MSG="🚨 <b>OMNIVAULT // TIMEOUT IMMINENT</b>%0A<b>To-Do List Portal closes in 10 minutes</b> (<code>12:00 PM IST</code>)!%0ASubmit your objectives now."
+          elif [ "$EVENT_SCHEDULE" = "30 14 * * *" ] || [ "$TEST_TYPE" = "report_open" ]; then
+            MSG="⚡ <b>OMNIVAULT // DAILY REPORT OPEN</b>%0AWindow: <code>08:00 PM – 10:00 PM IST</code>%0ATime to log your coding, content, college &amp; daily rating."
+          elif [ "$EVENT_SCHEDULE" = "15 16 * * *" ] || [ "$TEST_TYPE" = "report_warn" ]; then
+            MSG="🚨 <b>OMNIVAULT // FINAL WARNING</b>%0A<b>Daily Report Portal closes in 15 minutes</b> (<code>10:00 PM IST</code>)!%0ADon't break your streak."
+          else
+            MSG="⚡ <b>OMNIVAULT ALERT</b>%0ATest ping successful!"
+          fi
+
+          curl -s -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
+            -d "chat_id=${TELEGRAM_CHAT_ID}" \
+            -d "text=${MSG}" \
+            -d "parse_mode=HTML"
