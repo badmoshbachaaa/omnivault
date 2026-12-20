@@ -29,19 +29,19 @@ jobs:
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          # Optional: add OMNIVAULT_URL in GitHub Secrets, or replace the fallback URL below
-          OMNIVAULT_URL: ${{ secrets.OMNIVAULT_URL || 'https://github.com' }}
+          # Uses OMNIVAULT_URL secret if set, otherwise defaults directly to your live GitHub Pages URL
+          OMNIVAULT_URL: ${{ secrets.OMNIVAULT_URL || 'https://badmoshbachaaa.github.io/omnivault/' }}
           EVENT_SCHEDULE: ${{ github.event.schedule }}
           TEST_TYPE: ${{ github.event.inputs.test_type }}
         run: |
-          if [ "$EVENT_SCHEDULE" = "30 15 * * 0" ] \vert{}\vert{} [ "$TEST_TYPE" = "weekly_digest" ]; then
+          if [ "$EVENT_SCHEDULE" = "30 15 * * 0" ] || [ "$TEST_TYPE" = "weekly_digest" ]; then
             python3 - <<'EOF'
           import os, json, urllib.request, urllib.parse
           from datetime import datetime, timedelta, timezone
 
           bot_token = os.environ["TELEGRAM_BOT_TOKEN"]
           chat_id = os.environ["TELEGRAM_CHAT_ID"]
-          app_url = os.environ.get("OMNIVAULT_URL", "https://github.com")
+          app_url = os.environ.get("OMNIVAULT_URL", "https://badmoshbachaaa.github.io/omnivault/")
           project_id = "omnivault-6a499"
 
           # Fetch documents from Firestore REST API (public read rules enabled)
@@ -78,4 +78,68 @@ jobs:
 
           for doc in docs:
               fields = doc.get("fields", {})
-              d_str = fields.get("date", {}).get
+              d_str = fields.get("date", {}).get("stringValue", "")
+              op = fields.get("operative", {}).get("stringValue", "").lower()
+              if d_str in valid_dates and op in stats:
+                  stats[op]["days"] += 1
+                  coding_map = fields.get("coding", {}).get("mapValue", {}).get("fields", {})
+                  content_map = fields.get("content", {}).get("mapValue", {}).get("fields", {})
+                  stats[op]["coding"] += get_num(coding_map, "hours")
+                  stats[op]["content"] += get_num(content_map, "hours")
+
+          msg = (
+              "📊 <b>OMNIVAULT WEEKLY DIGEST</b>\n"
+              "<b>Window:</b> Last 7 Days\n\n"
+              f"🟢 <b>REDOX</b>\n"
+              f"• Days Logged: <b>{stats['redox']['days']}/7</b>\n"
+              f"• Coding: <b>{stats['redox']['coding']:.1f} hrs</b> | Content: <b>{stats['redox']['content']:.1f} hrs</b>\n\n"
+              f"🔵 <b>REACHER</b>\n"
+              f"• Days Logged: <b>{stats['reacher']['days']}/7</b>\n"
+              f"• Coding: <b>{stats['reacher']['coding']:.1f} hrs</b> | Content: <b>{stats['reacher']['content']:.1f} hrs</b>\n\n"
+              "Open the <b>Archive</b> tab for full daily breakdowns!"
+          )
+
+          payload = urllib.parse.urlencode({
+              "chat_id": chat_id,
+              "text": msg,
+              "parse_mode": "HTML",
+              "reply_markup": json.dumps({
+                  "inline_keyboard": [[{"text": "📊 View Weekly Archive", "url": app_url}]]
+              })
+          }).encode()
+
+          req = urllib.request.Request(
+              f"https://api.telegram.org/bot{bot_token}/sendMessage",
+              data=payload,
+              method="POST"
+          )
+          with urllib.request.urlopen(req, timeout=15) as r:
+              print(r.read().decode())
+          EOF
+            exit 0
+          fi
+
+          if [ "$EVENT_SCHEDULE" = "30 0 * * *" ] || [ "$TEST_TYPE" = "todo_open" ]; then
+            MSG="🔔 <b>OMNIVAULT ALERT</b>%0A<b>Status:</b> To-Do Portal Open%0A<b>Window:</b> <code>06:00 AM – 12:00 PM IST</code>%0A%0ALock in today's objectives before the portal closes!"
+            BTN_TEXT="🚀 Open To-Do Portal"
+          elif [ "$EVENT_SCHEDULE" = "20 6 * * *" ] || [ "$TEST_TYPE" = "todo_warn" ]; then
+            MSG="🚨 <b>OMNIVAULT URGENT ALERT</b>%0A<b>Status:</b> To-Do Portal Closing in 10 Minutes%0A<b>Closes At:</b> <code>12:00 PM IST</code>%0A%0ASubmit your objectives now before timeout!"
+            BTN_TEXT="⚡ Submit Before Timeout"
+          elif [ "$EVENT_SCHEDULE" = "30 14 * * *" ] || [ "$TEST_TYPE" = "report_open" ]; then
+            MSG="🔔 <b>OMNIVAULT ALERT</b>%0A<b>Status:</b> Daily Report Portal Open%0A<b>Window:</b> <code>08:00 PM – 10:00 PM IST</code>%0A%0ATime to log your coding, content, college &amp; daily rating."
+            BTN_TEXT="📝 Open Daily Report"
+          elif [ "$EVENT_SCHEDULE" = "15 16 * * *" ] || [ "$TEST_TYPE" = "report_warn" ]; then
+            MSG="🚨 <b>OMNIVAULT FINAL WARNING</b>%0A<b>Status:</b> Daily Report Closing in 15 Minutes%0A<b>Closes At:</b> <code>10:00 PM IST</code>%0A%0ADon't break your streak. Submit your report now!"
+            BTN_TEXT="🔥 Save Your Streak"
+          else
+            MSG="🔔 <b>OMNIVAULT ALERT</b>%0A<b>Status:</b> Test Ping Successful"
+            BTN_TEXT="🚀 Open OmniVault"
+          fi
+
+          REPLY_MARKUP="{\"inline_keyboard\":[[{\"text\":\"${BTN_TEXT}\",\"url\":\"${OMNIVAULT_URL}\"}]]}"
+
+          curl -s -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
+            -d "chat_id=${TELEGRAM_CHAT_ID}" \
+            -d "text=${MSG}" \
+            -d "parse_mode=HTML" \
+            -d "reply_markup=${REPLY_MARKUP}"
